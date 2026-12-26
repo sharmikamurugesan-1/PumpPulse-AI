@@ -1,0 +1,16 @@
+{
+    "model_name": "IsolationForest",
+    "model_version": "baseline-0.1",
+    "feature_order": [
+        "mean",
+        "std",
+        "rms",
+        "peak",
+        "crest_factor",
+        "skewness",
+        "kurtosis",
+        "dominant_frequency_hz"
+    ],
+    "trained_samples_count": 350,
+    "accuracy_on_synthetic_evaluation": 0.96
+}

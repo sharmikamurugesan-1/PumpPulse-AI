@@ -1,0 +1,12 @@
+Flask>=3.0,<4.0
+gunicorn>=22.0,<24.0
+pydantic>=2.9,<3.0
+numpy>=1.26,<3.0
+scipy>=1.12,<2.0
+pandas>=2.2,<4.0
+scikit-learn>=1.5,<2.0
+joblib>=1.4,<2.0
+python-dotenv>=1.0,<2.0
+pytest>=8.0,<9.0
+# Optional for genuine TreeSHAP explanations (install separately if desired):
+# shap>=0.46
