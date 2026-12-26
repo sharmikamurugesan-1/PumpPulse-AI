@@ -27,6 +27,7 @@ if not SECRET_KEY:
     )
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() == "true"
+ALLOW_DEMO_SESSION = os.environ.get("DJANGO_ALLOW_DEMO_SESSION", "False").lower() == "true"
 
 ALLOWED_HOSTS = [
     h.strip()

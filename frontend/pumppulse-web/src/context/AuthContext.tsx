@@ -15,6 +15,7 @@ interface RegisterInput {
 interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
+  error: string | null;
   login: (username: string, password: string) => Promise<void>;
   register: (payload: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
@@ -28,19 +29,31 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const refreshProfile = useCallback(async () => {
+  const initSession = useCallback(async () => {
+    setError(null);
     const token = getAccessToken();
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
+    if (token) {
+      try {
+        const res = await api.get<UserProfile>("/api/v1/auth/me/");
+        setUser(res.data);
+        setLoading(false);
+        return;
+      } catch {
+        clearTokens();
+      }
     }
+
+    // Automatically request a workspace session (enabled via DJANGO_ALLOW_DEMO_SESSION=true)
     try {
-      const res = await api.get<UserProfile>("/api/v1/auth/me/");
-      setUser(res.data);
+      const res = await api.post<{ user: UserProfile; access: string; refresh: string }>(
+        "/api/v1/auth/demo-session/"
+      );
+      setTokens(res.data.access, res.data.refresh);
+      setUser(res.data.user);
     } catch {
-      clearTokens();
+      setError("Could not connect to workspace session. Ensure the Django backend is running with DJANGO_ALLOW_DEMO_SESSION=true.");
       setUser(null);
     } finally {
       setLoading(false);
@@ -48,14 +61,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    refreshProfile();
+    initSession();
     const onUnauth = () => {
       clearTokens();
-      setUser(null);
+      initSession();
     };
     window.addEventListener("pumppulse:unauthorized", onUnauth);
     return () => window.removeEventListener("pumppulse:unauthorized", onUnauth);
-  }, [refreshProfile]);
+  }, [initSession]);
 
   const login = useCallback(async (username: string, password: string) => {
     const res = await api.post<{ access: string; refresh: string }>("/api/v1/auth/token/", {
@@ -82,19 +95,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         await api.post("/api/v1/auth/logout/", { refresh });
       } catch {
-        // Proceed with local token cleanup even if token was already expired
+        // Ignore if already expired
       }
     }
     clearTokens();
-    setUser(null);
-  }, []);
+    setLoading(true);
+    await initSession();
+  }, [initSession]);
 
-  const isAdmin = user?.role === "ADMIN";
-  const canWrite = user?.role === "ADMIN" || user?.role === "OPERATOR";
+  const isAdmin = !user || user.role === "ADMIN";
+  const canWrite = !user || user.role === "ADMIN" || user.role === "OPERATOR";
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, logout, refreshProfile, canWrite, isAdmin }}
+      value={{
+        user,
+        loading,
+        error,
+        login,
+        register,
+        logout,
+        refreshProfile: initSession,
+        canWrite,
+        isAdmin,
+      }}
     >
       {children}
     </AuthContext.Provider>

@@ -4,7 +4,6 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { AdminPage } from "./pages/AdminPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AssetsPage } from "./pages/AssetsPage";
-import { AuthPage } from "./pages/AuthPage";
 import { DiagnosticsPage } from "./pages/DiagnosticsPage";
 import { MaintenancePage } from "./pages/MaintenancePage";
 import { MonitoringPage } from "./pages/MonitoringPage";
@@ -51,7 +50,7 @@ const ADMIN_NAV: Array<{ id: PageId; icon: string; label: string }> = [
 ];
 
 const Shell: React.FC = () => {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, error, refreshProfile } = useAuth();
   const [page, setPage] = useState<PageId>("overview");
   const [refreshKey, setRefreshKey] = useState(0);
   const [toast, setToast] = useState<{ message: string; isError?: boolean } | null>(null);
@@ -71,8 +70,24 @@ const Shell: React.FC = () => {
     );
   }
 
-  if (!user) {
-    return <AuthPage />;
+  if (error || !user) {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          <div className="brand" style={{ padding: "0 0 14px" }}>
+            <div className="brand-mark">P</div>
+            <div>
+              <b>PumpPulse AI</b>
+              <small>ASSET INTELLIGENCE</small>
+            </div>
+          </div>
+          <div className="callout red">{error || "Workspace session unavailable."}</div>
+          <button className="btn primary" style={{ width: "100%" }} onClick={refreshProfile}>
+            Retry connection
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const navigate = (target: string) => {
@@ -151,9 +166,6 @@ const Shell: React.FC = () => {
               }}
             >
               ↻ Refresh
-            </button>
-            <button className="btn" type="button" onClick={logout}>
-              Sign out
             </button>
             <div className="avatar" title={`${user.username} (${user.role})`}>
               {initials}

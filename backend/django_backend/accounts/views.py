@@ -1,3 +1,4 @@
+from django.conf import settings
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.exceptions import PermissionDenied
@@ -9,6 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from organizations.isolation import IsSameOrganization, is_global_admin, log_audit_event
+from organizations.models import Organization
 from .models import User
 from .permissions import IsAdminUser
 from .serializers import (
@@ -50,6 +52,48 @@ class RegisterView(generics.CreateAPIView):
                 "refresh": str(refresh),
             },
             status=status.HTTP_201_CREATED,
+        )
+
+
+class DemoSessionView(APIView):
+    """
+    Issue a JWT session for the default workspace when DJANGO_ALLOW_DEMO_SESSION=true.
+    Disabled by default in production.
+    """
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    @extend_schema(summary="Obtain default local workspace session (dev/demo only)")
+    def post(self, request):
+        if not getattr(settings, "ALLOW_DEMO_SESSION", False):
+            return Response(
+                {"error": True, "details": "Demo session endpoint is disabled."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        org, _ = Organization.objects.get_or_create(
+            slug="default-workspace",
+            defaults={"name": "Default Workspace", "description": "Default local workspace"},
+        )
+        user, created = User.objects.get_or_create(
+            username="workspace_admin",
+            defaults={
+                "email": "admin@pumppulse.local",
+                "role": User.Role.ADMIN,
+                "organization": org,
+            },
+        )
+        if created:
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {
+                "user": ProfileSerializer(user).data,
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+            },
+            status=status.HTTP_200_OK,
         )
 
 

@@ -22,44 +22,35 @@ describe("PumpPulse AI Frontend", () => {
     vi.clearAllMocks();
   });
 
-  it("renders login and register tabs when unauthenticated", () => {
-    render(<App />);
-    expect(screen.getByText("PumpPulse AI")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Sign in" }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("button", { name: "Create workspace" })).toBeInTheDocument();
+  it("opens dashboard directly without showing a login page", async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: {
+        user: {
+          id: 1,
+          username: "workspace_admin",
+          email: "admin@pumppulse.local",
+          first_name: "",
+          last_name: "",
+          phone: null,
+          role: "ADMIN",
+          organization: 1,
+          organization_name: "Default Workspace",
+        },
+        access: "demo-access",
+        refresh: "demo-refresh",
+      },
+    } as never);
 
-    fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
-    expect(screen.getByLabelText("Organization name")).toBeInTheDocument();
-  });
-
-  it("loads authenticated workspace and navigates between modules", async () => {
-    localStorage.setItem("pumppulse_access_token", "fake-access");
-    const mockedGet = vi.mocked(api.get);
-    mockedGet.mockImplementation(async (url: string) => {
-      if (url.includes("/auth/me/")) {
-        return {
-          data: {
-            id: 1,
-            username: "op_user",
-            email: "op@plant.test",
-            first_name: "Op",
-            last_name: "User",
-            phone: null,
-            role: "OPERATOR",
-            organization: 1,
-            organization_name: "North Plant",
-          },
-        } as never;
-      }
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url.includes("/dashboard/summary/")) {
         return {
           data: {
-            equipment: { total: 2, by_status: { OPERATIONAL: 1, CRITICAL: 1 } },
-            sensors: { total: 1, by_status: { ACTIVE: 1 } },
+            equipment: { total: 0, by_status: {} },
+            sensors: { total: 0, by_status: {} },
             telemetry: { readings_total: 0, batches_total: 0 },
-            alerts: { open: 1, critical_open: 1, resolved: 0 },
+            alerts: { open: 0, critical_open: 0, resolved: 0 },
             diagnostics: { total: 0, anomalies: 0, failed: 0 },
-            maintenance: { open: 1, overdue: 0, completed: 0 },
+            maintenance: { open: 0, overdue: 0, completed: 0 },
           },
         } as never;
       }
@@ -78,6 +69,7 @@ describe("PumpPulse AI Frontend", () => {
 
     render(<App />);
     expect(await screen.findByText("Operations overview")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create workspace" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /AI diagnostics/i }));
     expect(await screen.findByText(/Diagnosis is decision support only/i)).toBeInTheDocument();
