@@ -368,3 +368,100 @@ def test_alerts_maintenance_dashboard_audit_and_schema():
     health_res = client.get("/api/v1/health/")
     assert health_res.status_code == 200
     assert health_res.data["database"]["status"] == "ok"
+
+
+@pytest.mark.django_db
+def test_advanced_features_health_history_downtime_energy_and_reports():
+    from django.utils import timezone
+    from telemetry.models import EnergyReading, SensorReading
+
+    org = Organization.objects.create(name="Advanced Org")
+    user = User.objects.create_user(username="adv_op", password="StrongPassword!1", role="OPERATOR", organization=org)
+    eq = Equipment.objects.create(organization=org, name="Feed Pump ADV-1", status="WARNING")
+    s1 = Sensor.objects.create(organization=org, equipment=eq, name="VIB-ADV", sensor_type="VIBRATION", unit="mm/s", max_threshold=7.1)
+    s2 = Sensor.objects.create(organization=org, equipment=eq, name="TMP-ADV", sensor_type="TEMPERATURE", unit="C", max_threshold=80.0)
+    SensorReading.objects.create(organization=org, sensor=s1, value=9.2, unit="mm/s", quality_status="OUT_OF_RANGE")
+    SensorReading.objects.create(organization=org, sensor=s2, value=55.0, unit="C", quality_status="GOOD")
+    Alert.objects.create(organization=org, equipment=eq, message="High vibration", severity="CRITICAL")
+
+    now = timezone.now()
+    EnergyReading.objects.create(
+        organization=org,
+        equipment=eq,
+        interval_start=now - timedelta(hours=1),
+        interval_end=now,
+        energy_kwh=42.5,
+        avg_power_kw=42.5,
+    )
+
+    client = _auth_client(user)
+
+    # Asset health score & intelligence
+    h = client.get(f"/api/v1/equipment/{eq.id}/health/")
+    assert h.status_code == 200
+    assert 0 <= h.data["score"] < 100
+    assert len(h.data["degrading_factors"]) >= 1
+    assert len(h.data["sensor_contributions"]) == 2
+
+    intel = client.get(f"/api/v1/equipment/{eq.id}/intelligence/")
+    assert intel.status_code == 200
+    assert intel.data["energy_total_kwh"] == 42.5
+
+    # Sensor comparison endpoint
+    cmp_res = client.get(f"/api/v1/sensor-comparison/?equipment={eq.id}")
+    assert cmp_res.status_code == 200
+    assert cmp_res.data["mode"] == "historical_latest_available"
+    assert len(cmp_res.data["series"]) == 2
+
+    # Work order completion creates MaintenanceHistory & DowntimeEvent
+    wo = client.post(
+        "/api/v1/maintenance/",
+        {
+            "equipment": eq.id,
+            "title": "Replace bearing",
+            "description": "DE bearing swap",
+            "priority": "CRITICAL",
+            "due_date": str(date.today()),
+            "fault_reason": "Bearing wear",
+        },
+        format="json",
+    )
+    assert wo.status_code == 201
+    done = client.post(
+        f"/api/v1/maintenance/{wo.data['id']}/complete/",
+        {
+            "completion_notes": "Replaced and verified.",
+            "components_replaced": "6309 Ball Bearing",
+            "downtime_start": (now - timedelta(hours=2)).isoformat(),
+            "downtime_end": now.isoformat(),
+            "repair_cost": "450.00",
+            "post_maintenance_verified": True,
+        },
+        format="json",
+    )
+    assert done.status_code == 200
+
+    rec = client.get("/api/v1/maintenance-history/recurring-failures/")
+    assert rec.status_code == 200
+    assert rec.data["total_failures"] == 1
+
+    # Dashboard summary includes plant_health_score, downtime, energy
+    dash = client.get("/api/v1/dashboard/summary/")
+    assert dash.status_code == 200
+    assert dash.data["plant_health_score"] is not None
+    assert dash.data["downtime"]["total_hours"] == 2.0
+    assert dash.data["energy"]["total_kwh"] == 42.5
+
+    # All 7 analytics report categories succeed
+    for cat in [
+        "asset_health",
+        "sensor_performance",
+        "anomaly_diagnostics",
+        "maintenance_history",
+        "downtime",
+        "energy",
+        "work_orders",
+    ]:
+        rep = client.get(f"/api/v1/reports/analytics/?category={cat}")
+        assert rep.status_code == 200
+        assert rep.data["category"] == cat

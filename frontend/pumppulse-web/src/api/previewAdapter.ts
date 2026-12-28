@@ -556,12 +556,41 @@ const AUDIT_LOGS: AuditLog[] = [
 ];
 
 const SUMMARY: DashboardSummary = {
+  plant_health_score: 74.0,
+  average_asset_health_score: 74.0,
   equipment: { total: EQUIPMENT.length, by_status: { OPERATIONAL: 2, WARNING: 2, CRITICAL: 1 } },
   sensors: { total: SENSORS.length, by_status: { ACTIVE: SENSORS.length } },
   telemetry: { readings_total: READINGS.length, batches_total: DIAGNOSTICS.length },
   alerts: { open: 2, critical_open: 1, resolved: 1 },
   diagnostics: { total: DIAGNOSTICS.length, anomalies: 1, failed: 0 },
   maintenance: { open: 2, overdue: 0, completed: 1 },
+  downtime: {
+    event_count: 1,
+    total_hours: 2.5,
+    planned_hours: 0,
+    unplanned_hours: 2.5,
+    mttr_hours: 2.5,
+    mtbf_hours: null,
+    by_asset: [{ equipment_name: "Centrifugal Pump P-102", hours: 2.5 }],
+  },
+  energy: {
+    record_count: 2,
+    total_kwh: 318.4,
+    top_assets: [
+      { equipment_id: 1, equipment_name: "Centrifugal Pump P-102", energy_kwh: 204.2 },
+      { equipment_id: 2, equipment_name: "Cooling Pump P-208", energy_kwh: 114.2 },
+    ],
+  },
+  recent_maintenance: [
+    {
+      id: 1,
+      equipment__name: "Transfer Pump P-305",
+      maintenance_type: "PREVENTIVE",
+      service_date: dateOffset(-4),
+      fault_category: "",
+      failure_recorded: false,
+    },
+  ],
 };
 
 const HEALTH: HealthStatus = {
@@ -576,7 +605,8 @@ function paginate<T>(items: T[]) {
 }
 
 export function resolvePreviewGet(url: string): unknown {
-  const path = url.split("?")[0];
+  const [path, qs = ""] = url.split("?");
+  const params = new URLSearchParams(qs);
   if (path.endsWith("/auth/me/")) return PREVIEW_USER;
   if (path.endsWith("/dashboard/summary/")) return SUMMARY;
   if (path.endsWith("/health/")) return HEALTH;
@@ -584,12 +614,97 @@ export function resolvePreviewGet(url: string): unknown {
   if (path.endsWith("/users/")) return paginate([PREVIEW_USER]);
   if (path.endsWith("/audit-logs/")) return paginate(AUDIT_LOGS);
   if (path.endsWith("/equipment/")) return paginate(EQUIPMENT);
+  if (path.includes("/equipment/") && path.endsWith("/health/")) {
+    const id = Number(path.split("/equipment/")[1].split("/")[0]);
+    const eq = EQUIPMENT.find((e) => e.id === id) || EQUIPMENT[0];
+    const score = eq.status === "CRITICAL" ? 45 : eq.status === "WARNING" ? 72 : 95;
+    return {
+      equipment_id: eq.id,
+      equipment_name: eq.name,
+      score,
+      status_band: eq.status === "CRITICAL" ? "CRITICAL" : eq.status === "WARNING" ? "WARNING" : "HEALTHY",
+      methodology: "Transparent rule-based score (100 minus alerts, abnormal sensor ratio, AI anomaly flag, and overdue work orders).",
+      sensor_contributions: SENSORS.filter((s) => s.equipment === eq.id).map((s) => ({
+        sensor_id: s.id,
+        name: s.name,
+        sensor_type: s.sensor_type,
+        unit: s.unit,
+        status: s.status,
+        sample_count: READINGS.filter((r) => r.sensor === s.id).length,
+        abnormal_count: READINGS.filter((r) => r.sensor === s.id && r.quality_status !== "GOOD").length,
+        latest_value: READINGS.filter((r) => r.sensor === s.id).slice(-1)[0]?.value ?? null,
+        health_contribution: eq.status === "CRITICAL" ? 68 : 96,
+      })),
+      degrading_factors: eq.status === "CRITICAL" ? [{ factor: "Active Alerts", penalty: 25, detail: "1 critical open alert." }, { factor: "Latest AI Anomaly", penalty: 20, detail: "cwru-1.0 flagged possible anomaly." }] : [],
+      evidence: eq.status === "CRITICAL" ? ["Open critical alert on VIB-0102.", "Anomaly score 0.87 (cwru-1.0)."] : [],
+      recommended_actions: ["Continue routine condition monitoring and inspect flagged alerts."],
+    };
+  }
   if (path.endsWith("/sensors/")) return paginate(SENSORS);
   if (path.endsWith("/telemetry/")) return paginate(READINGS);
+  if (path.endsWith("/sensor-comparison/")) {
+    return {
+      equipment_id: Number(params.get("equipment") || "1"),
+      mode: "historical_latest_available",
+      series: SENSORS.slice(0, 2).map((s) => ({
+        sensor_id: s.id,
+        name: s.name,
+        sensor_type: s.sensor_type,
+        unit: s.unit,
+        max_threshold: s.max_threshold,
+        status: s.status,
+        points: READINGS.filter((r) => r.sensor === s.id).map((r) => ({ value: r.value, quality_status: r.quality_status, recorded_at: r.recorded_at })),
+      })),
+    };
+  }
   if (path.endsWith("/diagnostics/")) return paginate(DIAGNOSTICS);
   if (path.endsWith("/alerts/")) return paginate(ALERTS);
   if (path.endsWith("/maintenance/")) return paginate(WORK_ORDERS);
   if (path.endsWith("/maintenance-schedules/")) return paginate(SCHEDULES);
+  if (path.endsWith("/maintenance-history/recurring-failures/")) {
+    return {
+      total_records: 1,
+      total_failures: 0,
+      frequently_failing_assets: [],
+      repeated_fault_categories: [],
+      repeated_components_replaced: [],
+    };
+  }
+  if (path.endsWith("/maintenance-history/")) {
+    return paginate([
+      {
+        id: 1,
+        equipment: 4,
+        equipment_name: "Transfer Pump P-305",
+        maintenance_type: "PREVENTIVE",
+        service_date: dateOffset(-4),
+        fault_category: "",
+        repair_action: "Routine quarterly bearing lubrication.",
+        components_replaced: "",
+        technician_observations: "Normal post-service readings.",
+        failure_recorded: false,
+        repair_cost: null,
+      },
+    ]);
+  }
+  if (path.endsWith("/reports/analytics/")) {
+    const cat = params.get("category") || "asset_health";
+    if (cat === "downtime") return { category: cat, summary: SUMMARY.downtime, rows: SUMMARY.downtime?.by_asset || [] };
+    if (cat === "energy") return { category: cat, summary: SUMMARY.energy, rows: SUMMARY.energy?.top_assets || [] };
+    if (cat === "asset_health") {
+      return {
+        category: cat,
+        summary: { average_score: 74.0, asset_count: EQUIPMENT.length },
+        rows: EQUIPMENT.map((e) => ({
+          equipment_id: e.id,
+          equipment_name: e.name,
+          status_band: e.status === "CRITICAL" ? "CRITICAL" : e.status === "WARNING" ? "WARNING" : "HEALTHY",
+          score: e.status === "CRITICAL" ? 45 : e.status === "WARNING" ? 72 : 95,
+        })),
+      };
+    }
+    return { category: cat, summary: {}, rows: [] };
+  }
   if (path.endsWith("/reports/")) return paginate(REPORTS);
   return paginate([]);
 }

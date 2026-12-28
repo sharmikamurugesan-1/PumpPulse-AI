@@ -2,7 +2,22 @@ import React, { useCallback, useEffect, useState } from "react";
 import { api, extractErrorMessage } from "../api/client";
 import { EmptyState, Modal, StatusPill, formatDateTime } from "../components/Common";
 import { useAuth } from "../context/AuthContext";
-import type { DashboardSummary, PaginatedResponse, PerformanceReport } from "../types";
+import type {
+  AnalyticsReportResponse,
+  DashboardSummary,
+  PaginatedResponse,
+  PerformanceReport,
+} from "../types";
+
+const REPORT_CATEGORIES = [
+  { id: "asset_health", label: "Asset Health" },
+  { id: "sensor_performance", label: "Sensor Performance" },
+  { id: "anomaly_diagnostics", label: "Anomaly & Diagnostics" },
+  { id: "maintenance_history", label: "Maintenance History" },
+  { id: "downtime", label: "Downtime Analysis" },
+  { id: "energy", label: "Energy Consumption" },
+  { id: "work_orders", label: "Work Order Performance" },
+];
 
 export const ReportsPage: React.FC<{
   notify: (msg: string, isError?: boolean) => void;
@@ -11,6 +26,10 @@ export const ReportsPage: React.FC<{
   const { canWrite } = useAuth();
   const [reports, setReports] = useState<PerformanceReport[]>([]);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [category, setCategory] = useState("asset_health");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [analytics, setAnalytics] = useState<AnalyticsReportResponse | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({
@@ -22,18 +41,24 @@ export const ReportsPage: React.FC<{
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [repRes, sumRes] = await Promise.all([
+      const q = new URLSearchParams({ category });
+      if (startDate) q.set("start", startDate);
+      if (endDate) q.set("end", endDate);
+
+      const [repRes, sumRes, anRes] = await Promise.all([
         api.get<PaginatedResponse<PerformanceReport>>("/api/v1/reports/?ordering=-created_at"),
         api.get<DashboardSummary>("/api/v1/dashboard/summary/"),
+        api.get<AnalyticsReportResponse>(`/api/v1/reports/analytics/?${q.toString()}`),
       ]);
       setReports(repRes.data.results);
       setSummary(sumRes.data);
+      setAnalytics(anRes.data);
     } catch (err) {
       notify(extractErrorMessage(err, "Failed to load reports."), true);
     } finally {
       setLoading(false);
     }
-  }, [notify]);
+  }, [category, startDate, endDate, notify]);
 
   useEffect(() => {
     load();
@@ -44,7 +69,9 @@ export const ReportsPage: React.FC<{
     try {
       await api.post("/api/v1/reports/", {
         ...form,
-        metrics: summary || {},
+        period_start: startDate || null,
+        period_end: endDate || null,
+        metrics: analytics?.summary || summary || {},
       });
       notify("Report saved.");
       setShowCreate(false);
@@ -55,57 +82,133 @@ export const ReportsPage: React.FC<{
     }
   };
 
+  const handleExportCsv = () => {
+    const rows = analytics?.rows || [];
+    if (rows.length === 0) {
+      notify("No rows available to export.", true);
+      return;
+    }
+    const keys = Object.keys(rows[0]).filter((k) => typeof rows[0][k] !== "object");
+    const lines = [
+      keys.join(","),
+      ...rows.map((r) => keys.map((k) => JSON.stringify(r[k] ?? "")).join(",")),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `pumppulse-${category}-report.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify(`Exported ${category} CSV.`);
+  };
+
+  const rows = analytics?.rows || [];
+  const columns =
+    rows.length > 0 ? Object.keys(rows[0]).filter((k) => typeof rows[0][k] !== "object" && k !== "methodology") : [];
+
   return (
     <div>
       <div className="section-head">
         <div>
-          <h2>Reports &amp; insights</h2>
-          <p>Asset condition summaries, AI diagnostic counts and maintenance KPIs</p>
+          <h2>Reports &amp; analytics</h2>
+          <p>7 structured industrial reports including downtime (MTBF/MTTR) and metered energy</p>
         </div>
         <div className="filters">
+          <input type="date" className="control" value={startDate} onChange={(e) => setStartDate(e.target.value)} aria-label="Start date" />
+          <input type="date" className="control" value={endDate} onChange={(e) => setEndDate(e.target.value)} aria-label="End date" />
+          <button className="btn" onClick={handleExportCsv}>
+            ⇩ Export CSV
+          </button>
           <button className="btn" onClick={() => window.print()}>
-            ⇩ Print / PDF
+            Print / PDF
           </button>
           {canWrite && (
             <button className="btn primary" onClick={() => setShowCreate(true)}>
-              ＋ Save report
+              ＋ Save snapshot
             </button>
           )}
         </div>
       </div>
 
+      <div className="tabs" style={{ flexWrap: "wrap" }}>
+        {REPORT_CATEGORIES.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={category === c.id ? "active" : ""}
+            onClick={() => setCategory(c.id)}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
       <div className="grid kpis">
-        <div className="card">
-          <div className="kpi-label">Registered assets</div>
-          <div className="kpi-value">{summary?.equipment.total ?? 0}</div>
-          <div className="kpi-note">{summary?.sensors.total ?? 0} sensors</div>
+        <div className="card accent-dark">
+          <div className="kpi-label">Plant health score</div>
+          <div className="kpi-value">{summary?.plant_health_score ?? "—"}</div>
+          <div className="kpi-note">{summary?.equipment.total ?? 0} assets</div>
         </div>
-        <div className="card">
-          <div className="kpi-label">Diagnostic runs</div>
-          <div className="kpi-value">{summary?.diagnostics.total ?? 0}</div>
-          <div className="kpi-note">{summary?.diagnostics.anomalies ?? 0} anomalies flagged</div>
+        <div className="card accent-peacock">
+          <div className="kpi-label">Recorded downtime</div>
+          <div className="kpi-value">
+            {summary?.downtime?.total_hours ?? 0} <span className="small muted">hrs</span>
+          </div>
+          <div className="kpi-note">
+            MTTR: {summary?.downtime?.mttr_hours ?? "—"}h · MTBF: {summary?.downtime?.mtbf_hours ?? "—"}h
+          </div>
+        </div>
+        <div className="card accent-light">
+          <div className="kpi-label">Metered energy</div>
+          <div className="kpi-value">
+            {summary?.energy?.total_kwh ?? 0} <span className="small muted">kWh</span>
+          </div>
+          <div className="kpi-note">Actual meter readings only</div>
         </div>
         <div className="card">
           <div className="kpi-label">Completed work orders</div>
           <div className="kpi-value">{summary?.maintenance.completed ?? 0}</div>
-          <div className="kpi-note">{summary?.maintenance.open ?? 0} still open</div>
+          <div className="kpi-note">{summary?.maintenance.open ?? 0} open</div>
         </div>
-        <div className="card">
-          <div className="kpi-label">Telemetry readings</div>
-          <div className="kpi-value">{summary?.telemetry.readings_total ?? 0}</div>
-          <div className="kpi-note">{summary?.telemetry.batches_total ?? 0} waveform batches</div>
+      </div>
+
+      <div className="card table-card" style={{ marginBottom: 16 }}>
+        <div className="card-head">
+          <h3>{REPORT_CATEGORIES.find((c) => c.id === category)?.label}</h3>
+          <span className="small muted">{loading ? "Loading..." : `${rows.length} row(s)`}</span>
         </div>
+        {rows.length === 0 ? (
+          <EmptyState message="No records found for this report category and date range." />
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                {columns.map((col) => (
+                  <th key={col}>{col.replace(/_/g, " ")}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  {columns.map((col) => (
+                    <td key={col}>{String(r[col] ?? "—")}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       <div className="card table-card">
         <div className="card-head">
-          <h3>Saved reports</h3>
-          <span className="small muted">{reports.length} report(s)</span>
+          <h3>Saved report snapshots</h3>
+          <span className="small muted">{reports.length} saved</span>
         </div>
-        {loading ? (
-          <EmptyState message="Loading reports..." />
-        ) : reports.length === 0 ? (
-          <EmptyState message="No reports saved yet. Click '+ Save report' to snapshot current KPIs." />
+        {reports.length === 0 ? (
+          <EmptyState message="No saved snapshots yet." />
         ) : (
           <table>
             <thead>
@@ -133,7 +236,7 @@ export const ReportsPage: React.FC<{
       </div>
 
       {showCreate && (
-        <Modal title="Generate & save report" onClose={() => setShowCreate(false)}>
+        <Modal title="Save report snapshot" onClose={() => setShowCreate(false)}>
           <form onSubmit={handleGenerate}>
             <div className="form-field">
               <label>Title *</label>

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { api, extractErrorMessage } from "../api/client";
 import { EmptyState, Modal, StatusPill, formatDate } from "../components/Common";
 import { useAuth } from "../context/AuthContext";
-import type { Equipment, PaginatedResponse, Sensor } from "../types";
+import type { AssetHealthScore, Equipment, PaginatedResponse, Sensor } from "../types";
 
 export const AssetsPage: React.FC<{
   notify: (msg: string, isError?: boolean) => void;
@@ -16,6 +16,7 @@ export const AssetsPage: React.FC<{
   const [typeFilter, setTypeFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedAsset, setSelectedAsset] = useState<Equipment | null>(null);
+  const [selectedHealth, setSelectedHealth] = useState<AssetHealthScore | null>(null);
   const [showAddAsset, setShowAddAsset] = useState(false);
   const [showAddSensor, setShowAddSensor] = useState(false);
 
@@ -203,7 +204,17 @@ export const AssetsPage: React.FC<{
                   </td>
                   <td>{formatDate(a.installed_date)}</td>
                   <td>
-                    <button className="btn sm" onClick={() => setSelectedAsset(a)}>
+                    <button
+                      className="btn sm"
+                      onClick={() => {
+                        setSelectedAsset(a);
+                        setSelectedHealth(null);
+                        api
+                          .get<AssetHealthScore>(`/api/v1/equipment/${a.id}/health/`)
+                          .then((res) => setSelectedHealth(res.data))
+                          .catch(() => setSelectedHealth(null));
+                      }}
+                    >
                       Details
                     </button>
                   </td>
@@ -231,6 +242,29 @@ export const AssetsPage: React.FC<{
 
       {selectedAsset && (
         <Modal title={`Asset details · ${selectedAsset.name}`} onClose={() => setSelectedAsset(null)}>
+          {selectedHealth && (
+            <div className="feature-box" style={{ marginBottom: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span className="small muted">ASSET HEALTH SCORE (0–100)</span>
+                <StatusPill value={selectedHealth.status_band} />
+              </div>
+              <div className="feature-value">{selectedHealth.score} / 100</div>
+              <div className="bar" style={{ marginTop: 8 }}>
+                <i style={{ width: `${selectedHealth.score}%` }} />
+              </div>
+              <p className="small muted" style={{ marginTop: 8 }}>{selectedHealth.methodology}</p>
+              {selectedHealth.degrading_factors.length > 0 && (
+                <div style={{ marginTop: 8 }}>
+                  {selectedHealth.degrading_factors.map((f, i) => (
+                    <div className="detail" key={i}>
+                      <span>{f.factor}</span>
+                      <b className="bad-text">-{f.penalty}</b>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <div className="detail">
             <span>Equipment type</span>
             <b>{selectedAsset.equipment_type}</b>

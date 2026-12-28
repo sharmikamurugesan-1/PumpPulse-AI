@@ -15,6 +15,12 @@ export const WorkOrdersPage: React.FC<{
   const [showCreate, setShowCreate] = useState(false);
   const [completeTarget, setCompleteTarget] = useState<WorkOrder | null>(null);
   const [completionNotes, setCompletionNotes] = useState("");
+  const [faultReason, setFaultReason] = useState("");
+  const [componentsReplaced, setComponentsReplaced] = useState("");
+  const [repairCost, setRepairCost] = useState("");
+  const [downtimeStart, setDowntimeStart] = useState("");
+  const [downtimeEnd, setDowntimeEnd] = useState("");
+  const [verified, setVerified] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [form, setForm] = useState({
@@ -90,10 +96,22 @@ export const WorkOrdersPage: React.FC<{
     try {
       await api.post(`/api/v1/maintenance/${completeTarget.id}/complete/`, {
         completion_notes: completionNotes,
+        fault_reason: faultReason,
+        components_replaced: componentsReplaced,
+        repair_cost: repairCost || null,
+        downtime_start: downtimeStart ? new Date(downtimeStart).toISOString() : null,
+        downtime_end: downtimeEnd ? new Date(downtimeEnd).toISOString() : null,
+        post_maintenance_verified: verified,
       });
-      notify(`Work order #${completeTarget.id} completed.`);
+      notify(`Work order #${completeTarget.id} completed and maintenance history updated.`);
       setCompleteTarget(null);
       setCompletionNotes("");
+      setFaultReason("");
+      setComponentsReplaced("");
+      setRepairCost("");
+      setDowntimeStart("");
+      setDowntimeEnd("");
+      setVerified(false);
       load();
     } catch (err) {
       notify(extractErrorMessage(err, "Failed to complete work order."), true);
@@ -270,6 +288,30 @@ export const WorkOrdersPage: React.FC<{
         >
           <form onSubmit={handleComplete}>
             <div className="form-field">
+              <label>Fault / maintenance reason</label>
+              <input value={faultReason} onChange={(e) => setFaultReason(e.target.value)} placeholder="e.g. Drive-end bearing wear" />
+            </div>
+            <div className="grid two-col">
+              <div className="form-field">
+                <label>Components replaced</label>
+                <input value={componentsReplaced} onChange={(e) => setComponentsReplaced(e.target.value)} placeholder="e.g. 6309 Ball Bearing" />
+              </div>
+              <div className="form-field">
+                <label>Repair cost (optional)</label>
+                <input type="number" step="0.01" value={repairCost} onChange={(e) => setRepairCost(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid two-col">
+              <div className="form-field">
+                <label>Downtime start (recorded only)</label>
+                <input type="datetime-local" value={downtimeStart} onChange={(e) => setDowntimeStart(e.target.value)} />
+              </div>
+              <div className="form-field">
+                <label>Downtime end (recorded only)</label>
+                <input type="datetime-local" value={downtimeEnd} onChange={(e) => setDowntimeEnd(e.target.value)} />
+              </div>
+            </div>
+            <div className="form-field">
               <label>Technician findings &amp; completion notes</label>
               <textarea
                 rows={3}
@@ -278,8 +320,12 @@ export const WorkOrdersPage: React.FC<{
                 placeholder="Record actual root cause, action taken, and post-repair verification."
               />
             </div>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, marginBottom: 14 }}>
+              <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} style={{ width: "auto" }} />
+              Post-maintenance condition verified
+            </label>
             <button className="btn primary" style={{ width: "100%" }}>
-              Mark completed
+              Mark completed &amp; log history
             </button>
           </form>
         </Modal>

@@ -3,7 +3,7 @@ import math
 from rest_framework import serializers
 
 from organizations.isolation import is_global_admin
-from .models import SensorReading, TelemetryBatch
+from .models import EnergyReading, SensorReading, TelemetryBatch
 
 
 class SensorReadingSerializer(serializers.ModelSerializer):
@@ -124,4 +124,40 @@ class TelemetryBatchSerializer(serializers.ModelSerializer):
             attrs["organization"] = sensor.organization
             attrs.setdefault("unit", sensor.unit)
             attrs.setdefault("sampling_rate_hz", sensor.sampling_rate_hz)
+        return attrs
+
+
+class EnergyReadingSerializer(serializers.ModelSerializer):
+    equipment_name = serializers.CharField(source="equipment.name", read_only=True)
+
+    class Meta:
+        model = EnergyReading
+        fields = [
+            "id",
+            "organization",
+            "equipment",
+            "equipment_name",
+            "interval_start",
+            "interval_end",
+            "energy_kwh",
+            "avg_power_kw",
+            "peak_power_kw",
+            "source",
+            "created_at",
+        ]
+        read_only_fields = ["id", "equipment_name", "created_at"]
+        extra_kwargs = {"organization": {"required": False}}
+
+    def validate(self, attrs):
+        equipment = attrs.get("equipment") or getattr(self.instance, "equipment", None)
+        request = self.context.get("request")
+        if equipment and request and not is_global_admin(request.user):
+            if equipment.organization_id != request.user.organization_id:
+                raise serializers.ValidationError({"equipment": "Equipment belongs to a different organization."})
+        if equipment and "organization" not in attrs:
+            attrs["organization"] = equipment.organization
+        if attrs.get("interval_end") and attrs.get("interval_start") and attrs["interval_end"] <= attrs["interval_start"]:
+            raise serializers.ValidationError({"interval_end": "interval_end must be after interval_start."})
+        if attrs.get("energy_kwh") is not None and attrs["energy_kwh"] < 0:
+            raise serializers.ValidationError({"energy_kwh": "energy_kwh must be non-negative."})
         return attrs

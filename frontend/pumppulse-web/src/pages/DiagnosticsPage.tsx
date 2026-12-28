@@ -134,6 +134,22 @@ export const DiagnosticsPage: React.FC<{
         sensor quality and operating conditions before maintenance action.
       </div>
 
+      <div className="card accent-amber" style={{ marginBottom: 16 }}>
+        <div className="card-head">
+          <div>
+            <h3>Remaining Useful Life (RUL) Estimation</h3>
+            <div className="small muted">Degradation forecasting availability &amp; data sufficiency</div>
+          </div>
+          <StatusPill value="WARNING" label="Insufficient data" />
+        </div>
+        <p className="small muted" style={{ margin: 0 }}>
+          Reliable RUL predictions are currently <b>unavailable</b>. The bundled CWRU dataset
+          contains seeded fault snapshots rather than labeled run-to-failure lifespans. Connect a
+          run-to-failure dataset with known failure timestamps (e.g., NASA IMS Bearing or plant
+          CMMS failure logs) to enable validated RUL estimation.
+        </p>
+      </div>
+
       {loading ? (
         <div className="card">
           <EmptyState message="Loading diagnostic reports..." />

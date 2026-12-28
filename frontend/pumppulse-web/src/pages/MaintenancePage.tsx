@@ -5,8 +5,10 @@ import { useAuth } from "../context/AuthContext";
 import type {
   AlertItem,
   Equipment,
+  MaintenanceHistoryItem,
   MaintenanceSchedule,
   PaginatedResponse,
+  RecurringFailuresSummary,
   WorkOrder,
 } from "../types";
 
@@ -20,6 +22,8 @@ export const MaintenancePage: React.FC<{
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [assets, setAssets] = useState<Equipment[]>([]);
+  const [history, setHistory] = useState<MaintenanceHistoryItem[]>([]);
+  const [recurring, setRecurring] = useState<RecurringFailuresSummary | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({
     equipment: "",
@@ -31,16 +35,20 @@ export const MaintenancePage: React.FC<{
 
   const load = useCallback(async () => {
     try {
-      const [scRes, woRes, alRes, eqRes] = await Promise.all([
+      const [scRes, woRes, alRes, eqRes, hRes, rRes] = await Promise.all([
         api.get<PaginatedResponse<MaintenanceSchedule>>("/api/v1/maintenance-schedules/"),
         api.get<PaginatedResponse<WorkOrder>>("/api/v1/maintenance/"),
         api.get<PaginatedResponse<AlertItem>>("/api/v1/alerts/?resolved=false"),
         api.get<PaginatedResponse<Equipment>>("/api/v1/equipment/"),
+        api.get<PaginatedResponse<MaintenanceHistoryItem>>("/api/v1/maintenance-history/"),
+        api.get<RecurringFailuresSummary>("/api/v1/maintenance-history/recurring-failures/"),
       ]);
       setSchedules(scRes.data.results);
       setWorkOrders(woRes.data.results);
       setAlerts(alRes.data.results);
       setAssets(eqRes.data.results);
+      setHistory(hRes.data.results);
+      setRecurring(rRes.data);
       if (eqRes.data.results.length > 0 && !form.equipment) {
         setForm((f) => ({ ...f, equipment: String(eqRes.data.results[0].id) }));
       }
@@ -251,6 +259,89 @@ export const MaintenancePage: React.FC<{
                 </div>
               </div>
             ))
+          )}
+        </div>
+      </div>
+
+      {/* Equipment Maintenance History & Recurring Failure Analysis */}
+      <div className="grid bottom-grid" style={{ marginBottom: 16 }}>
+        <div className="card table-card">
+          <div className="card-head">
+            <h3>Equipment Maintenance History</h3>
+            <span className="small muted">{history.length} record(s)</span>
+          </div>
+          {history.length === 0 ? (
+            <EmptyState message="No maintenance history recorded yet. Completing a work order automatically logs an entry." />
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Asset</th>
+                  <th>Type</th>
+                  <th>Fault / Action</th>
+                  <th>Components</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.slice(0, 10).map((h) => (
+                  <tr key={h.id}>
+                    <td>{formatDate(h.service_date)}</td>
+                    <td className="asset-name">{h.equipment_name}</td>
+                    <td>
+                      <StatusPill value={h.failure_recorded ? "CRITICAL" : "INFO"} label={h.maintenance_type} />
+                    </td>
+                    <td style={{ whiteSpace: "normal", maxWidth: 260 }}>
+                      {h.fault_category ? `${h.fault_category} — ` : ""}
+                      {h.repair_action || "—"}
+                    </td>
+                    <td>{h.components_replaced || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="card accent-amber">
+          <div className="card-head">
+            <h3>Recurring Failure Analysis</h3>
+            <span className="pill warn">{recurring?.total_failures ?? 0} failure(s)</span>
+          </div>
+          <div className="detail">
+            <span>Total history records</span>
+            <b>{recurring?.total_records ?? 0}</b>
+          </div>
+          {(recurring?.frequently_failing_assets || []).length > 0 && (
+            <>
+              <div className="small muted" style={{ fontWeight: 700, marginTop: 10 }}>
+                Frequently failing assets
+              </div>
+              {recurring!.frequently_failing_assets.slice(0, 3).map((a) => (
+                <div className="detail" key={a.equipment}>
+                  <span>{a.equipment__name}</span>
+                  <b className="bad-text">{a.failure_count}x</b>
+                </div>
+              ))}
+            </>
+          )}
+          {(recurring?.repeated_fault_categories || []).length > 0 && (
+            <>
+              <div className="small muted" style={{ fontWeight: 700, marginTop: 10 }}>
+                Repeated fault categories
+              </div>
+              {recurring!.repeated_fault_categories.slice(0, 3).map((f) => (
+                <div className="detail" key={f.fault_category}>
+                  <span>{f.fault_category}</span>
+                  <b>{f.count}x</b>
+                </div>
+              ))}
+            </>
+          )}
+          {(recurring?.total_failures ?? 0) === 0 && (
+            <p className="small muted" style={{ marginTop: 10 }}>
+              No recurring failures recorded yet. Close corrective work orders with a fault reason to build failure analysis trends.
+            </p>
           )}
         </div>
       </div>

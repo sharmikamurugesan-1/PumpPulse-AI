@@ -77,3 +77,25 @@ class TelemetryBatch(TenantIsolatedModel):
 
     def __str__(self) -> str:
         return f"Batch {self.pk} ({self.sensor.name}, {len(self.values)} samples)"
+
+
+class EnergyReading(TenantIsolatedModel):
+    """Actual measured electrical energy consumption records (never estimated from vibration)."""
+
+    equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE, related_name="energy_readings")
+    interval_start = models.DateTimeField()
+    interval_end = models.DateTimeField()
+    energy_kwh = models.FloatField()
+    avg_power_kw = models.FloatField(null=True, blank=True)
+    peak_power_kw = models.FloatField(null=True, blank=True)
+    source = models.CharField(max_length=100, default="meter")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-interval_end"]
+        indexes = [
+            models.Index(fields=["organization", "equipment", "-interval_end"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.equipment.name}: {self.energy_kwh} kWh"

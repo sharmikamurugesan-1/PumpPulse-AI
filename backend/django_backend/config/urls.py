@@ -16,11 +16,21 @@ from alerts.views import AlertViewSet, NotificationViewSet
 from config.health import HealthCheckView
 from diagnostics.views import DiagnosticReportViewSet
 from equipment.views import EquipmentViewSet
-from maintenance.views import MaintenanceScheduleViewSet, WorkOrderViewSet
+from maintenance.views import (
+    DowntimeEventViewSet,
+    MaintenanceHistoryViewSet,
+    MaintenanceScheduleViewSet,
+    WorkOrderViewSet,
+)
 from organizations.views import AuditLogViewSet, OrganizationViewSet
-from reports.views import DashboardSummaryView, PerformanceReportViewSet
+from reports.views import AnalyticsReportView, DashboardSummaryView, PerformanceReportViewSet
 from sensors.views import SensorViewSet
-from telemetry.views import SensorReadingViewSet, TelemetryBatchViewSet
+from telemetry.views import (
+    EnergyReadingViewSet,
+    SensorComparisonViewSet,
+    SensorReadingViewSet,
+    TelemetryBatchViewSet,
+)
 
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename="user")
@@ -30,11 +40,15 @@ router.register(r"equipment", EquipmentViewSet, basename="equipment")
 router.register(r"sensors", SensorViewSet, basename="sensor")
 router.register(r"telemetry", SensorReadingViewSet, basename="telemetry")
 router.register(r"telemetry-batches", TelemetryBatchViewSet, basename="telemetry-batch")
+router.register(r"energy-readings", EnergyReadingViewSet, basename="energy-reading")
+router.register(r"sensor-comparison", SensorComparisonViewSet, basename="sensor-comparison")
 router.register(r"alerts", AlertViewSet, basename="alert")
 router.register(r"notifications", NotificationViewSet, basename="notification")
 router.register(r"diagnostics", DiagnosticReportViewSet, basename="diagnostic")
 router.register(r"maintenance", WorkOrderViewSet, basename="work-order")
 router.register(r"maintenance-schedules", MaintenanceScheduleViewSet, basename="maintenance-schedule")
+router.register(r"maintenance-history", MaintenanceHistoryViewSet, basename="maintenance-history")
+router.register(r"downtime-events", DowntimeEventViewSet, basename="downtime-event")
 router.register(r"reports", PerformanceReportViewSet, basename="report")
 
 urlpatterns = [
@@ -48,8 +62,9 @@ urlpatterns = [
     path("api/v1/auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("api/v1/auth/me/", ProfileView.as_view(), name="auth-me"),
     path("api/v1/auth/change-password/", ChangePasswordView.as_view(), name="auth-change-password"),
-    # Dashboard analytics
+    # Dashboard analytics & 7-category reporting
     path("api/v1/dashboard/summary/", DashboardSummaryView.as_view(), name="dashboard-summary"),
+    path("api/v1/reports/analytics/", AnalyticsReportView.as_view(), name="reports-analytics"),
     # OpenAPI / Swagger / ReDoc documentation
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),

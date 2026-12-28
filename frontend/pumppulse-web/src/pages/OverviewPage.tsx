@@ -48,7 +48,13 @@ export const OverviewPage: React.FC<{ onNavigate: (page: string) => void; refres
 
   const totalAssets = summary?.equipment.total ?? 0;
   const operationalCount = summary?.equipment.by_status?.OPERATIONAL ?? 0;
-  const healthPct = totalAssets > 0 ? Math.round((operationalCount / totalAssets) * 100) : 0;
+  const plantScore =
+    summary?.plant_health_score !== undefined && summary?.plant_health_score !== null
+      ? Math.round(summary.plant_health_score)
+      : totalAssets > 0
+      ? Math.round((operationalCount / totalAssets) * 100)
+      : 0;
+  const healthPct = plantScore;
 
   const attentionAssets = assets.filter((a) => a.status !== "OPERATIONAL").slice(0, 5);
   const chartPoints = readings.map((r) => ({
@@ -267,6 +273,71 @@ export const OverviewPage: React.FC<{ onNavigate: (page: string) => void; refres
                   <p>{al.message}</p>
                   <time>{formatDateTime(al.created_at)}</time>
                 </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div className="grid three-col" style={{ marginTop: 16 }}>
+        <div className="card accent-dark tint-blue">
+          <div className="card-head">
+            <h3>Downtime summary</h3>
+            <span className="pill info">Recorded only</span>
+          </div>
+          <div className="kpi-value" style={{ fontSize: 24 }}>
+            {summary?.downtime?.total_hours ?? 0} <span className="small muted">hrs</span>
+          </div>
+          <div className="detail">
+            <span>Planned / Unplanned</span>
+            <b>
+              {summary?.downtime?.planned_hours ?? 0}h / {summary?.downtime?.unplanned_hours ?? 0}h
+            </b>
+          </div>
+          <div className="detail">
+            <span>MTTR / MTBF</span>
+            <b>
+              {summary?.downtime?.mttr_hours ?? "—"}h / {summary?.downtime?.mtbf_hours ?? "—"}h
+            </b>
+          </div>
+        </div>
+
+        <div className="card accent-peacock tint-peacock">
+          <div className="card-head">
+            <h3>Energy consumption</h3>
+            <span className="pill info">Metered kWh</span>
+          </div>
+          <div className="kpi-value" style={{ fontSize: 24 }}>
+            {summary?.energy?.total_kwh ?? 0} <span className="small muted">kWh</span>
+          </div>
+          {(summary?.energy?.top_assets || []).length === 0 ? (
+            <div className="small muted">No metered energy readings recorded yet.</div>
+          ) : (
+            (summary?.energy?.top_assets || []).slice(0, 3).map((e) => (
+              <div className="detail" key={e.equipment_id}>
+                <span>{e.equipment_name}</span>
+                <b>{e.energy_kwh} kWh</b>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="card accent-light">
+          <div className="card-head">
+            <h3>Recent maintenance</h3>
+            <button className="btn sm" onClick={() => onNavigate("maintenance")}>
+              History →
+            </button>
+          </div>
+          {(summary?.recent_maintenance || []).length === 0 ? (
+            <div className="small muted">No completed maintenance records yet.</div>
+          ) : (
+            (summary?.recent_maintenance || []).slice(0, 3).map((m) => (
+              <div className="detail" key={m.id}>
+                <span>
+                  {m.equipment__name} · {m.maintenance_type}
+                </span>
+                <b>{m.service_date}</b>
               </div>
             ))
           )}

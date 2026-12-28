@@ -42,6 +42,13 @@ class WorkOrder(TenantIsolatedModel):
     completed = models.BooleanField(default=False)
     completed_at = models.DateTimeField(null=True, blank=True)
     completion_notes = models.TextField(blank=True, default="")
+    fault_reason = models.CharField(max_length=255, blank=True, default="")
+    repair_action = models.TextField(blank=True, default="")
+    components_replaced = models.CharField(max_length=255, blank=True, default="")
+    downtime_start = models.DateTimeField(null=True, blank=True)
+    downtime_end = models.DateTimeField(null=True, blank=True)
+    repair_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    post_maintenance_verified = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -61,6 +68,94 @@ class WorkOrder(TenantIsolatedModel):
 
     def __str__(self) -> str:
         return f"WO-{self.pk}: {self.title} ({self.equipment.name})"
+
+
+class MaintenanceHistory(TenantIsolatedModel):
+    """Recorded equipment service, repair, failure, and component replacement history."""
+
+    class MaintenanceType(models.TextChoices):
+        PREVENTIVE = "PREVENTIVE", "Preventive"
+        CORRECTIVE = "CORRECTIVE", "Corrective"
+        INSPECTION = "INSPECTION", "Inspection"
+        OVERHAUL = "OVERHAUL", "Overhaul"
+
+    equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE, related_name="maintenance_history")
+    work_order = models.ForeignKey(
+        WorkOrder,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="history_records",
+    )
+    maintenance_type = models.CharField(
+        max_length=24,
+        choices=MaintenanceType.choices,
+        default=MaintenanceType.CORRECTIVE,
+    )
+    service_date = models.DateField()
+    fault_category = models.CharField(max_length=120, blank=True, default="")
+    repair_action = models.TextField(blank=True, default="")
+    components_replaced = models.CharField(max_length=255, blank=True, default="")
+    technician_observations = models.TextField(blank=True, default="")
+    failure_recorded = models.BooleanField(default=False)
+    repair_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    next_scheduled_date = models.DateField(null=True, blank=True)
+    performed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="performed_maintenance",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-service_date", "-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "equipment", "-service_date"]),
+            models.Index(fields=["organization", "fault_category"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.equipment.name} ({self.maintenance_type} on {self.service_date})"
+
+
+class DowntimeEvent(TenantIsolatedModel):
+    """Explicitly recorded equipment downtime intervals (never inferred from anomalies)."""
+
+    class DowntimeType(models.TextChoices):
+        PLANNED = "PLANNED", "Planned"
+        UNPLANNED = "UNPLANNED", "Unplanned"
+
+    equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE, related_name="downtime_events")
+    work_order = models.ForeignKey(
+        WorkOrder,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="downtime_events",
+    )
+    downtime_type = models.CharField(max_length=20, choices=DowntimeType.choices, default=DowntimeType.UNPLANNED)
+    reason = models.CharField(max_length=255)
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        indexes = [
+            models.Index(fields=["organization", "equipment", "-started_at"]),
+            models.Index(fields=["organization", "downtime_type"]),
+        ]
+
+    @property
+    def duration_hours(self) -> float | None:
+        if self.ended_at is None:
+            return None
+        return round(max(0.0, (self.ended_at - self.started_at).total_seconds() / 3600.0), 2)
+
+    def __str__(self) -> str:
+        return f"Downtime {self.equipment.name} ({self.downtime_type})"
 
 
 class MaintenanceSchedule(TenantIsolatedModel):

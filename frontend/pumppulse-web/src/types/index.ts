@@ -237,12 +237,100 @@ export interface PerformanceReport {
 }
 
 export interface DashboardSummary {
+  plant_health_score?: number | null;
+  average_asset_health_score?: number | null;
   equipment: { total: number; by_status: Record<string, number> };
   sensors: { total: number; by_status: Record<string, number> };
   telemetry: { readings_total: number; batches_total: number };
   alerts: { open: number; critical_open: number; resolved: number };
   diagnostics: { total: number; anomalies: number; failed: number };
   maintenance: { open: number; overdue: number; completed: number };
+  downtime?: {
+    event_count: number;
+    total_hours: number;
+    planned_hours: number;
+    unplanned_hours: number;
+    mttr_hours: number | null;
+    mtbf_hours: number | null;
+    by_asset: Array<{ equipment_name: string; hours: number }>;
+  };
+  energy?: {
+    record_count: number;
+    total_kwh: number;
+    top_assets: Array<{ equipment_id: number; equipment_name: string; energy_kwh: number }>;
+  };
+  recent_maintenance?: Array<{
+    id: number;
+    equipment__name: string;
+    maintenance_type: string;
+    service_date: string;
+    fault_category: string;
+    failure_recorded: boolean;
+  }>;
+}
+
+export interface AssetHealthScore {
+  equipment_id: number;
+  equipment_name: string;
+  score: number;
+  status_band: "HEALTHY" | "WARNING" | "CRITICAL";
+  methodology: string;
+  sensor_contributions: Array<{
+    sensor_id: number;
+    name: string;
+    sensor_type: string;
+    unit: string;
+    status: string;
+    sample_count: number;
+    abnormal_count: number;
+    latest_value: number | null;
+    health_contribution: number | null;
+  }>;
+  degrading_factors: Array<{ factor: string; penalty: number; detail: string }>;
+  evidence: string[];
+  recommended_actions: string[];
+}
+
+export interface MaintenanceHistoryItem {
+  id: number;
+  equipment: number;
+  equipment_name: string;
+  maintenance_type: string;
+  service_date: string;
+  fault_category: string;
+  repair_action: string;
+  components_replaced: string;
+  technician_observations: string;
+  failure_recorded: boolean;
+  repair_cost: string | null;
+}
+
+export interface RecurringFailuresSummary {
+  total_records: number;
+  total_failures: number;
+  frequently_failing_assets: Array<{ equipment: number; equipment__name: string; failure_count: number }>;
+  repeated_fault_categories: Array<{ fault_category: string; count: number }>;
+  repeated_components_replaced: Array<{ components_replaced: string; count: number }>;
+}
+
+export interface SensorComparisonResponse {
+  equipment_id: number;
+  mode: string;
+  series: Array<{
+    sensor_id: number;
+    name: string;
+    sensor_type: string;
+    unit: string;
+    max_threshold: number | null;
+    status: string;
+    points: Array<{ value: number; quality_status: string; recorded_at: string }>;
+  }>;
+}
+
+export interface AnalyticsReportResponse {
+  category: string;
+  summary: Record<string, unknown>;
+  rows: Array<Record<string, unknown>>;
 }
 
 export interface HealthStatus {
