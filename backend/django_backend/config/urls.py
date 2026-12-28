@@ -5,7 +5,6 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.views import (
     ChangePasswordView,
-    DemoSessionView,
     LogoutView,
     ProfileView,
     RegisterView,
@@ -44,7 +43,6 @@ urlpatterns = [
     path("api/v1/health/", HealthCheckView.as_view(), name="health-check"),
     # Auth & profile
     path("api/v1/auth/register/", RegisterView.as_view(), name="auth-register"),
-    path("api/v1/auth/demo-session/", DemoSessionView.as_view(), name="auth-demo-session"),
     path("api/v1/auth/token/", ThrottledTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("api/v1/auth/token/refresh/", ThrottledTokenRefreshView.as_view(), name="token_refresh"),
     path("api/v1/auth/logout/", LogoutView.as_view(), name="auth-logout"),

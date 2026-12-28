@@ -12,10 +12,14 @@ interface RegisterInput {
   last_name?: string;
 }
 
+const AUTO_LOGIN_USERNAME = (import.meta.env.VITE_AUTO_LOGIN_USERNAME || "").trim();
+const AUTO_LOGIN_PASSWORD = import.meta.env.VITE_AUTO_LOGIN_PASSWORD || "";
+
 interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
-  error: string | null;
+  authError: string | null;
+  autoLoginEnabled: boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (payload: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
@@ -29,46 +33,61 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const autoLoginEnabled = Boolean(AUTO_LOGIN_USERNAME && AUTO_LOGIN_PASSWORD);
 
-  const initSession = useCallback(async () => {
-    setError(null);
-    const token = getAccessToken();
-    if (token) {
-      try {
-        const res = await api.get<UserProfile>("/api/v1/auth/me/");
-        setUser(res.data);
-        setLoading(false);
-        return;
-      } catch {
-        clearTokens();
-      }
-    }
-
-    // Automatically request a workspace session (enabled via DJANGO_ALLOW_DEMO_SESSION=true)
-    try {
-      const res = await api.post<{ user: UserProfile; access: string; refresh: string }>(
-        "/api/v1/auth/demo-session/"
-      );
-      setTokens(res.data.access, res.data.refresh);
-      setUser(res.data.user);
-    } catch {
-      setError("Could not connect to workspace session. Ensure the Django backend is running with DJANGO_ALLOW_DEMO_SESSION=true.");
+  const performAutoLogin = useCallback(async () => {
+    if (!autoLoginEnabled) {
       setUser(null);
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await api.post<{ access: string; refresh: string }>("/api/v1/auth/token/", {
+        username: AUTO_LOGIN_USERNAME,
+        password: AUTO_LOGIN_PASSWORD,
+      });
+      setTokens(res.data.access, res.data.refresh);
+      const me = await api.get<UserProfile>("/api/v1/auth/me/");
+      setUser(me.data);
+      setAuthError(null);
+    } catch {
+      clearTokens();
+      setUser(null);
+      setAuthError(
+        "Could not connect to the backend workspace automatically. Ensure Django is running on port 8000."
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [autoLoginEnabled]);
+
+  const refreshProfile = useCallback(async () => {
+    const token = getAccessToken();
+    if (!token) {
+      await performAutoLogin();
+      return;
+    }
+    try {
+      const res = await api.get<UserProfile>("/api/v1/auth/me/");
+      setUser(res.data);
+      setAuthError(null);
+      setLoading(false);
+    } catch {
+      clearTokens();
+      await performAutoLogin();
+    }
+  }, [performAutoLogin]);
 
   useEffect(() => {
-    initSession();
+    refreshProfile();
     const onUnauth = () => {
       clearTokens();
-      initSession();
+      setUser(null);
     };
     window.addEventListener("pumppulse:unauthorized", onUnauth);
     return () => window.removeEventListener("pumppulse:unauthorized", onUnauth);
-  }, [initSession]);
+  }, [refreshProfile]);
 
   const login = useCallback(async (username: string, password: string) => {
     const res = await api.post<{ access: string; refresh: string }>("/api/v1/auth/token/", {
@@ -95,27 +114,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         await api.post("/api/v1/auth/logout/", { refresh });
       } catch {
-        // Ignore if already expired
+        // Proceed with local token cleanup even if token was already expired
       }
     }
     clearTokens();
-    setLoading(true);
-    await initSession();
-  }, [initSession]);
+    setUser(null);
+  }, []);
 
-  const isAdmin = !user || user.role === "ADMIN";
-  const canWrite = !user || user.role === "ADMIN" || user.role === "OPERATOR";
+  const isAdmin = user?.role === "ADMIN";
+  const canWrite = user?.role === "ADMIN" || user?.role === "OPERATOR";
 
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
-        error,
+        authError,
+        autoLoginEnabled,
         login,
         register,
         logout,
-        refreshProfile: initSession,
+        refreshProfile,
         canWrite,
         isAdmin,
       }}

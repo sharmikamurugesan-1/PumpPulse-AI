@@ -50,7 +50,7 @@ const ADMIN_NAV: Array<{ id: PageId; icon: string; label: string }> = [
 ];
 
 const Shell: React.FC = () => {
-  const { user, loading, error, refreshProfile } = useAuth();
+  const { user, loading, authError, refreshProfile } = useAuth();
   const [page, setPage] = useState<PageId>("overview");
   const [refreshKey, setRefreshKey] = useState(0);
   const [toast, setToast] = useState<{ message: string; isError?: boolean } | null>(null);
@@ -70,7 +70,7 @@ const Shell: React.FC = () => {
     );
   }
 
-  if (error || !user) {
+  if (!user) {
     return (
       <div className="auth-screen">
         <div className="auth-card">
@@ -81,8 +81,16 @@ const Shell: React.FC = () => {
               <small>ASSET INTELLIGENCE</small>
             </div>
           </div>
-          <div className="callout red">{error || "Workspace session unavailable."}</div>
-          <button className="btn primary" style={{ width: "100%" }} onClick={refreshProfile}>
+          <div className="callout red">
+            {authError ||
+              "No active backend session found. Configure VITE_AUTO_LOGIN_USERNAME and VITE_AUTO_LOGIN_PASSWORD in .env.local for direct local access."}
+          </div>
+          <button
+            className="btn primary"
+            style={{ width: "100%" }}
+            type="button"
+            onClick={() => refreshProfile()}
+          >
             Retry connection
           </button>
         </div>

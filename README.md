@@ -58,6 +58,8 @@ cd backend/django_backend
 cp .env.example .env   # Set DJANGO_SECRET_KEY and PostgreSQL DATABASE_URL
 pip install -r requirements.txt
 python manage.py migrate
+# Optional: seed reproducible DEMO/SYNTHETIC records across all models
+python manage.py seed_demo_data --seed 42
 python manage.py runserver 0.0.0.0:8000
 ```
 
