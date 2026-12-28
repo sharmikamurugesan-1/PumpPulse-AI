@@ -159,7 +159,7 @@ export const MonitoringPage: React.FC<{
           </div>
           <TrendChart
             points={chartPoints}
-            stroke="#63aaff"
+            stroke="#91b3b9"
             threshold={selectedSensor?.max_threshold ?? null}
             unit={selectedSensor?.unit || latest?.unit || ""}
           />

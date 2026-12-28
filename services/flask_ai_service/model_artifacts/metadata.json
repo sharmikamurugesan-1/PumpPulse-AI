@@ -1,16 +1,128 @@
 {
-    "model_name": "IsolationForest",
-    "model_version": "baseline-0.1",
-    "feature_order": [
-        "mean",
-        "std",
-        "rms",
-        "peak",
-        "crest_factor",
-        "skewness",
-        "kurtosis",
-        "dominant_frequency_hz"
+  "model_name": "IsolationForest",
+  "classifier_name": "RandomForestClassifier",
+  "model_version": "cwru-1.0",
+  "trained_at_utc": "2026-12-28T13:54:34.454887+00:00",
+  "feature_order": [
+    "mean",
+    "std",
+    "rms",
+    "peak",
+    "crest_factor",
+    "skewness",
+    "kurtosis",
+    "dominant_frequency_hz"
+  ],
+  "data_source": "Case Western Reserve University (CWRU) Bearing Data Center (12 kHz DE, 0 HP)",
+  "source_url": "https://engineering.case.edu/bearingdatacenter/download-data-file",
+  "is_synthetic_demo_data": false,
+  "dataset_scope_note": "Public motor bearing test-rig accelerometer dataset (12 kHz, 0 HP, ~1797 RPM). Not pump-specific hydraulic telemetry; cross-machine generalization must be validated on site-specific industrial pump data before production deployment.",
+  "split_strategy": "Temporal block split per recording (first 70% non-overlapping windows train, last 30% test)",
+  "total_windows": 594,
+  "trained_samples_count": 414,
+  "evaluation_samples_count": 180,
+  "class_distribution": {
+    "normal": 238,
+    "ball_fault": 119,
+    "outer_race_fault": 119,
+    "inner_race_fault": 118
+  },
+  "isolation_forest_metrics": {
+    "sample_count": 180,
+    "positive_rate": 0.6,
+    "accuracy": 0.9833,
+    "precision": 0.973,
+    "recall": 1.0,
+    "f1_score": 0.9863,
+    "confusion_matrix": [
+      [
+        69,
+        3
+      ],
+      [
+        0,
+        108
+      ]
     ],
-    "trained_samples_count": 350,
-    "accuracy_on_synthetic_evaluation": 0.96
+    "roc_auc": 1.0
+  },
+  "classifier_artifact_present": true,
+  "classifier_metrics": {
+    "sample_count": 180,
+    "accuracy": 1.0,
+    "precision_macro": 1.0,
+    "recall_macro": 1.0,
+    "f1_macro": 1.0,
+    "f1_weighted": 1.0,
+    "confusion_matrix": [
+      [
+        72,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        36,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        36,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        36
+      ]
+    ],
+    "labels": [
+      "normal",
+      "inner_race_fault",
+      "ball_fault",
+      "outer_race_fault"
+    ]
+  },
+  "baseline_feature_stats": {
+    "mean": {
+      "mean": 0.012543,
+      "std": 0.001586
+    },
+    "std": {
+      "mean": 0.072319,
+      "std": 0.002854
+    },
+    "rms": {
+      "mean": 0.073416,
+      "std": 0.002835
+    },
+    "peak": {
+      "mean": 0.221107,
+      "std": 0.022319
+    },
+    "crest_factor": {
+      "mean": 3.013029,
+      "std": 0.297752
+    },
+    "skewness": {
+      "mean": -0.040436,
+      "std": 0.085352
+    },
+    "kurtosis": {
+      "mean": -0.246903,
+      "std": 0.190454
+    },
+    "dominant_frequency_hz": {
+      "mean": 1028.990974,
+      "std": 67.600119
+    }
+  },
+  "rul_forecasting_status": {
+    "implemented": false,
+    "reason": "CWRU contains seeded fault snapshots, not run-to-failure lifespans. RUL forecasting requires labeled run-to-failure time-series datasets (e.g., NASA IMS Bearing) with known failure timestamps."
+  }
 }

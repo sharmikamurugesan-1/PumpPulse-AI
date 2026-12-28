@@ -56,18 +56,9 @@ export const OverviewPage: React.FC<{ onNavigate: (page: string) => void; refres
     value: r.value,
   }));
 
-  const hasDemoAssets = assets.some((a) => (a.notes || "").includes("[DEMO/SYNTHETIC]"));
-
   return (
     <div>
       {error && <div className="callout red">{error}</div>}
-      {hasDemoAssets && (
-        <div className="callout">
-          <strong>DEMO / SYNTHETIC DATA:</strong> Seeded records shown in this workspace are
-          reproducible demonstration data, not real industrial measurements or validated RUL
-          predictions.
-        </div>
-      )}
 
       <div className="grid kpis">
         <div className="card">
@@ -124,7 +115,7 @@ export const OverviewPage: React.FC<{ onNavigate: (page: string) => void; refres
           </div>
           <TrendChart
             points={chartPoints}
-            stroke="#4bd4cc"
+            stroke="#91d3d0"
             unit={readings[0]?.unit || ""}
             emptyMessage="No telemetry readings ingested yet. Add equipment, sensors, and readings in Condition Monitoring."
           />

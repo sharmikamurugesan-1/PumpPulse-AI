@@ -23,6 +23,9 @@ backend/django_backend/media/
 .coverage
 htmlcov/
 
+# Raw downloaded dataset binaries (re-fetch via cwru_loader)
+services/flask_ai_service/data/cwru/*.mat
+
 # Frontend / Node
 node_modules/
 dist/
