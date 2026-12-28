@@ -115,7 +115,7 @@ export const OverviewPage: React.FC<{ onNavigate: (page: string) => void; refres
           </div>
           <TrendChart
             points={chartPoints}
-            stroke="#91d3d0"
+            stroke="#007a94"
             unit={readings[0]?.unit || ""}
             emptyMessage="No telemetry readings ingested yet. Add equipment, sensors, and readings in Condition Monitoring."
           />

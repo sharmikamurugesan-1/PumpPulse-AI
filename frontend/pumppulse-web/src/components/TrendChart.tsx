@@ -77,12 +77,12 @@ export const TrendChart: React.FC<TrendChartProps> = ({
             <stop offset="1" stopColor={stroke} stopOpacity="0" />
           </linearGradient>
         </defs>
-        <g stroke="#293b4e">
+        <g stroke="#d4e6f1">
           {yTicks.map((t) => (
             <path key={t.y} d={`M${padLeft} ${t.y.toFixed(1)}H${width - padRight}`} />
           ))}
         </g>
-        <g fill="#8297ad" fontSize="10">
+        <g fill="#4c6d85" fontSize="10">
           {yTicks.map((t) => (
             <text key={`lbl-${t.y}`} x="4" y={t.y + 3}>
               {t.label}

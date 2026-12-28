@@ -58,6 +58,22 @@ export const MaintenancePage: React.FC<{
   const dueToday = openWOs.filter((w) => w.due_date === today).length;
   const overdue = openWOs.filter((w) => w.due_date < today).length;
 
+  const columns: Array<{ key: string; label: string; items: WorkOrder[] }> = [
+    { key: "OPEN", label: "New / Open", items: workOrders.filter((w) => w.status === "OPEN") },
+    { key: "SCHEDULED", label: "Assigned", items: workOrders.filter((w) => w.status === "SCHEDULED") },
+    { key: "IN_PROGRESS", label: "In Progress", items: workOrders.filter((w) => w.status === "IN_PROGRESS") },
+    { key: "COMPLETED", label: "Verified", items: workOrders.filter((w) => w.completed || w.status === "COMPLETED") },
+  ];
+
+  // Build technician activity cards from actual assigned work orders
+  const techMap = new Map<string, WorkOrder[]>();
+  for (const wo of workOrders) {
+    const name = wo.assigned_to_username || "Unassigned Queue";
+    if (!techMap.has(name)) techMap.set(name, []);
+    techMap.get(name)!.push(wo);
+  }
+  const techCards = Array.from(techMap.entries()).slice(0, 2);
+
   const handleCreateSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -77,12 +93,15 @@ export const MaintenancePage: React.FC<{
     }
   };
 
+  // Productivity SVG bars computed strictly from real work order counts
+  const maxCol = Math.max(1, ...columns.map((c) => c.items.length));
+
   return (
     <div>
       <div className="section-head">
         <div>
-          <h2>Maintenance intelligence</h2>
-          <p>Prioritize inspections using active alerts, overdue work orders and preventive schedules</p>
+          <h2>Smart Maintenance Operations</h2>
+          <p>Technician activity, live work order flow and preventive schedules</p>
         </div>
         <div className="filters">
           {canWrite && (
@@ -91,110 +110,161 @@ export const MaintenancePage: React.FC<{
             </button>
           )}
           <button className="btn primary" onClick={() => onNavigate("workorders")}>
-            Open work orders →
+            Manage work orders →
           </button>
         </div>
       </div>
 
-      <div className="grid kpis">
-        <div className="card">
-          <div className="kpi-label">Active alerts</div>
-          <div className="kpi-value">{alerts.length}</div>
-          <div className="kpi-note">Require triage</div>
-        </div>
-        <div className="card">
-          <div className="kpi-label">Open work orders</div>
-          <div className="kpi-value">{openWOs.length}</div>
-          <div className="kpi-note">Pending execution</div>
-        </div>
-        <div className="card">
-          <div className="kpi-label">Due today</div>
-          <div className="kpi-value">{dueToday}</div>
-          <div className="kpi-note warn-text">Schedule confirmation</div>
-        </div>
-        <div className="card">
-          <div className="kpi-label">Overdue</div>
-          <div className="kpi-value">{overdue}</div>
-          <div className="kpi-note bad-text">Past due date</div>
-        </div>
-      </div>
-
-      <div className="card table-card" style={{ marginBottom: 14 }}>
-        <div className="card-head">
-          <div>
-            <h3>Priority queue</h3>
-            <div className="small muted">Open work orders ordered by due date</div>
+      {/* Top row: Technician Activity Center (1st image) */}
+      <div className="grid two-col" style={{ marginBottom: 16 }}>
+        {techCards.length === 0 ? (
+          <div className="card" style={{ gridColumn: "1 / -1" }}>
+            <EmptyState message="No assigned maintenance work orders yet." />
           </div>
-        </div>
-        {openWOs.length === 0 ? (
-          <EmptyState message="No open maintenance work orders." />
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Priority</th>
-                <th>Asset</th>
-                <th>Task</th>
-                <th>Due date</th>
-                <th>Status</th>
-                <th>Assigned to</th>
-              </tr>
-            </thead>
-            <tbody>
-              {openWOs.map((w) => (
-                <tr key={w.id}>
-                  <td>
-                    <StatusPill value={w.priority} />
-                  </td>
-                  <td className="asset-name">{w.equipment_name}</td>
-                  <td>{w.title}</td>
-                  <td>{formatDate(w.due_date)}</td>
-                  <td>
-                    <StatusPill value={w.status} />
-                  </td>
-                  <td>{w.assigned_to_username || "Unassigned"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          techCards.map(([name, list], idx) => {
+            const activeTask = list.find((w) => !w.completed) || list[0];
+            const doneCount = list.filter((w) => w.completed).length;
+            const pct = list.length > 0 ? Math.round((doneCount / list.length) * 100) : 0;
+            return (
+              <div className={`card ${idx === 0 ? "accent-peacock" : "accent-light"} tint-blue`} key={name}>
+                <div className="tech-card">
+                  <div className="tech-avatar">{name.slice(0, 2).toUpperCase()}</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <b style={{ color: "var(--dark-blue)" }}>{name}</b>
+                      <StatusPill value={activeTask.completed ? "COMPLETED" : "ACTIVE"} label={activeTask.completed ? "Available" : "On Task"} />
+                    </div>
+                    <div className="small muted" style={{ marginTop: 2 }}>
+                      Current task: <strong style={{ color: "var(--text)" }}>{activeTask.title}</strong> ({activeTask.equipment_name})
+                    </div>
+                    <div className="progress-row" style={{ marginTop: 8 }}>
+                      <div className="progress-label">
+                        <span>{list.length} assigned order(s)</span>
+                        <b>{pct}% complete</b>
+                      </div>
+                      <div className="bar">
+                        <i style={{ width: `${Math.max(pct, 8)}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })
         )}
       </div>
 
-      <div className="card table-card">
-        <div className="card-head">
-          <div>
-            <h3>Preventive maintenance schedules</h3>
-            <div className="small muted">Recurring inspection plans</div>
+      {/* Middle 3-column grid: Productivity | Kanban Flow | Schedules */}
+      <div className="grid" style={{ gridTemplateColumns: "minmax(230px, 0.9fr) minmax(320px, 1.45fr) minmax(240px, 0.95fr)", marginBottom: 16 }}>
+        <div className="card accent-dark">
+          <div className="card-head">
+            <h3>Productivity Analysis</h3>
+            <span className="pill info">Live</span>
+          </div>
+          <svg viewBox="0 0 260 120" style={{ width: "100%", height: 120 }} aria-label="Work order distribution chart">
+            {columns.map((c, i) => {
+              const h = Math.max(12, Math.round((c.items.length / maxCol) * 84));
+              const x = 18 + i * 60;
+              const fill = i === 0 ? "#38a3d1" : i === 1 ? "#007a94" : i === 2 ? "#0b2540" : "#0f9d76";
+              return (
+                <g key={c.key}>
+                  <rect x={x} y={96 - h} width={34} height={h} rx={8} fill={fill} opacity={0.92} />
+                  <text x={x + 17} y={113} textAnchor="middle" fontSize="9" fill="#4c6d85">
+                    {c.label.split(" ")[0]}
+                  </text>
+                  <text x={x + 17} y={90 - h} textAnchor="middle" fontSize="10" fontWeight="700" fill="#0b2540">
+                    {c.items.length}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+          <div className="detail">
+            <span>Completed repairs</span>
+            <b className="good-text">{columns[3].items.length}</b>
+          </div>
+          <div className="detail">
+            <span>Active alerts</span>
+            <b className="bad-text">{alerts.length}</b>
+          </div>
+          <div className="detail">
+            <span>Overdue orders</span>
+            <b className="warn-text">{overdue}</b>
           </div>
         </div>
-        {schedules.length === 0 ? (
-          <EmptyState message="No preventive maintenance schedules configured yet." />
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Schedule</th>
-                <th>Asset</th>
-                <th>Frequency</th>
-                <th>Next due</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {schedules.map((s) => (
-                <tr key={s.id}>
-                  <td className="asset-name">{s.title}</td>
-                  <td>{s.equipment_name}</td>
-                  <td>Every {s.frequency_days} days</td>
-                  <td>{formatDate(s.next_due_date)}</td>
-                  <td>
-                    <StatusPill value={s.is_active ? "ACTIVE" : "INACTIVE"} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+
+        <div className="card">
+          <div className="card-head">
+            <h3>Live Work Order Flow</h3>
+            <span className="small muted">{workOrders.length} total</span>
+          </div>
+          <div className="grid four-col" style={{ gap: 10 }}>
+            {columns.map((col) => (
+              <div className="kanban-col" key={col.key}>
+                <div className="kanban-col-head">
+                  <span>{col.label.split(" ")[0]}</span>
+                  <span>{col.items.length}</span>
+                </div>
+                {col.items.length === 0 ? (
+                  <div className="small muted" style={{ textAlign: "center", paddingTop: 18 }}>
+                    None
+                  </div>
+                ) : (
+                  col.items.slice(0, 4).map((wo) => (
+                    <div
+                      className="kanban-card"
+                      key={wo.id}
+                      onClick={() => onNavigate("workorders")}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <b style={{ color: "var(--dark-blue)" }}>WO-{wo.id}</b>
+                      <div className="small muted" style={{ marginTop: 2, whiteSpace: "normal" }}>
+                        {wo.equipment_name}
+                      </div>
+                      <div style={{ marginTop: 5 }}>
+                        <StatusPill value={wo.priority} />
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card tint-peacock">
+          <div className="card-head">
+            <h3>Preventive Schedules</h3>
+            <span className="small muted">{schedules.length} active</span>
+          </div>
+          {schedules.length === 0 ? (
+            <EmptyState message="No recurring schedules yet." />
+          ) : (
+            schedules.map((s) => (
+              <div className="feature-box" key={s.id} style={{ marginBottom: 10, background: "#ffffff" }}>
+                <h4>{s.title}</h4>
+                <p>{s.equipment_name}</p>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
+                  <span className="small muted">Every {s.frequency_days}d</span>
+                  <span className="pill info">Due {formatDate(s.next_due_date)}</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Bottom dark-blue telemetry status strip (1st image) */}
+      <div className="bottom-strip">
+        <span>Active Work Orders: <b>{openWOs.length}</b></span>
+        <span>Due Today: <b>{dueToday}</b></span>
+        <span>Overdue: <b>{overdue}</b></span>
+        <span>Open Alerts: <b>{alerts.length}</b></span>
+        <span>Schedules: <b>{schedules.length}</b></span>
+        <span className="pill good" style={{ background: "rgba(45, 212, 164, 0.2)", color: "#7bf0cd" }}>
+          Workflow Active
+        </span>
       </div>
 
       {showAdd && (
