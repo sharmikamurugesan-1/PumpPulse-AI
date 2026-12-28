@@ -1,5 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, clearTokens, getAccessToken, getRefreshToken, setTokens } from "../api/client";
+import {
+  IS_STATIC_PREVIEW,
+  api,
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+} from "../api/client";
+import { PREVIEW_USER } from "../api/previewAdapter";
 import type { UserProfile } from "../types";
 
 interface RegisterInput {
@@ -63,6 +71,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [autoLoginEnabled]);
 
   const refreshProfile = useCallback(async () => {
+    if (IS_STATIC_PREVIEW) {
+      setUser(PREVIEW_USER);
+      setAuthError(null);
+      setLoading(false);
+      return;
+    }
     const token = getAccessToken();
     if (!token) {
       await performAutoLogin();

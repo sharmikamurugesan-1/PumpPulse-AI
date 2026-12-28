@@ -1,6 +1,13 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
+import { resolvePreviewGet } from "./previewAdapter";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+
+/**
+ * True only when deployed as a static bundle without a configured Django API URL.
+ * Local Vite dev server proxies `/api` to localhost:8000, so it always uses live mode.
+ */
+export const IS_STATIC_PREVIEW = !API_BASE && import.meta.env.PROD;
 
 export const TOKEN_STORAGE_KEY = "pumppulse_access_token";
 export const REFRESH_STORAGE_KEY = "pumppulse_refresh_token";
@@ -32,6 +39,22 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  if (IS_STATIC_PREVIEW && config.url) {
+    const method = (config.method || "get").toLowerCase();
+    if (method === "get") {
+      config.adapter = async () => ({
+        data: resolvePreviewGet(config.url || ""),
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      });
+      return config;
+    }
+    return Promise.reject(
+      new Error("Read-only preview mode: set VITE_API_BASE_URL in Vercel to persist changes to Django & PostgreSQL.")
+    );
+  }
   const token = getAccessToken();
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
