@@ -76,7 +76,7 @@ describe("PumpPulse AI Frontend", () => {
     expect(await screen.findByText("Operations overview")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /AI diagnostics/i }));
-    expect(await screen.findByText(/Diagnosis is decision support only/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Anomaly detection, signal evidence/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Work orders/i }));
     expect(await screen.findByRole("button", { name: /Create work order/i })).toBeInTheDocument();

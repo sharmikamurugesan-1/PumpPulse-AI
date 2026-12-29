@@ -52,11 +52,8 @@ export const AlertsPage: React.FC<{
 
   return (
     <div>
-      <div className="section-head">
-        <div>
-          <h2>Alarms &amp; Events</h2>
-          <p>Live overview of active alarms, acknowledgements and recent events</p>
-        </div>
+      <div className="section-head" style={{ marginTop: 0, marginBottom: 14 }}>
+        <p style={{ margin: 0 }}>Live overview of active alarms, acknowledgements and recent events</p>
       </div>
 
       {/* Top 3 accented KPI cards (3rd reference image) */}

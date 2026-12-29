@@ -116,38 +116,15 @@ export const DiagnosticsPage: React.FC<{
 
   return (
     <div>
-      <div className="section-head">
-        <div>
-          <h2>AI diagnostics</h2>
-          <p>Anomaly detection, extracted DSP evidence, quality checks and uncertainty</p>
-        </div>
+      <div className="section-head" style={{ marginTop: 0, marginBottom: 14 }}>
+        <p style={{ margin: 0 }}>
+          Anomaly detection, signal evidence, and technician verification support.
+        </p>
         {canWrite && (
           <button className="btn primary" onClick={() => setShowRun(true)} disabled={sensors.length === 0}>
             Run analysis
           </button>
         )}
-      </div>
-
-      <div className="callout blue">
-        Diagnosis is decision support only. Anomaly detection scores are not calibrated failure
-        probabilities and never represent a technician-confirmed component fault. Always verify
-        sensor quality and operating conditions before maintenance action.
-      </div>
-
-      <div className="card accent-amber" style={{ marginBottom: 16 }}>
-        <div className="card-head">
-          <div>
-            <h3>Remaining Useful Life (RUL) Estimation</h3>
-            <div className="small muted">Degradation forecasting availability &amp; data sufficiency</div>
-          </div>
-          <StatusPill value="WARNING" label="Insufficient data" />
-        </div>
-        <p className="small muted" style={{ margin: 0 }}>
-          Reliable RUL predictions are currently <b>unavailable</b>. The bundled CWRU dataset
-          contains seeded fault snapshots rather than labeled run-to-failure lifespans. Connect a
-          run-to-failure dataset with known failure timestamps (e.g., NASA IMS Bearing or plant
-          CMMS failure logs) to enable validated RUL estimation.
-        </p>
       </div>
 
       {loading ? (
@@ -221,12 +198,20 @@ export const DiagnosticsPage: React.FC<{
                 </b>
               </div>
               <div className="detail">
+                <span>Remaining useful life (RUL)</span>
+                <StatusPill value="INFO" label="Unavailable · needs run-to-failure data" />
+              </div>
+              <div className="detail">
                 <span>Explanation method</span>
                 <b>
                   {selected.explanation?.method || selected.explanation_method || "—"}
-                  {selected.explanation?.is_genuine_shap === false ? " (heuristic, not SHAP)" : ""}
+                  {selected.explanation?.is_genuine_shap === false ? " (deviation heuristic)" : ""}
                 </b>
               </div>
+              <p className="small muted" style={{ marginTop: 10, marginBottom: 0 }}>
+                Decision support only — confirm operating conditions and sensor quality before
+                treating any anomaly as a component fault.
+              </p>
               <div style={{ marginTop: 12 }}>
                 <button className="btn primary sm" onClick={() => onNavigate("workorders")}>
                   Create work order →

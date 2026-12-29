@@ -109,11 +109,8 @@ export const ReportsPage: React.FC<{
 
   return (
     <div>
-      <div className="section-head">
-        <div>
-          <h2>Reports &amp; analytics</h2>
-          <p>7 structured industrial reports including downtime (MTBF/MTTR) and metered energy</p>
-        </div>
+      <div className="section-head" style={{ marginTop: 0, marginBottom: 14 }}>
+        <p style={{ margin: 0 }}>Asset health, downtime (MTBF/MTTR), metered energy and maintenance KPIs</p>
         <div className="filters">
           <input type="date" className="control" value={startDate} onChange={(e) => setStartDate(e.target.value)} aria-label="Start date" />
           <input type="date" className="control" value={endDate} onChange={(e) => setEndDate(e.target.value)} aria-label="End date" />

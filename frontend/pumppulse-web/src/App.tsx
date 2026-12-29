@@ -151,17 +151,14 @@ const Shell: React.FC = () => {
           <span className="dot" />
           Workspace active
           <br />
-          <br />
-          {orgLabel}
-          <br />
-          {user.role}
+          <span style={{ display: "inline-block", marginTop: 6 }}>{orgLabel}</span>
         </div>
       </aside>
 
       <main>
         <header className="topbar">
           <div>
-            <div className="crumb">{orgLabel} / Operations</div>
+            <div className="crumb">{orgLabel}</div>
             <h1>{PAGE_TITLES[page]}</h1>
           </div>
           <div className="top-actions">

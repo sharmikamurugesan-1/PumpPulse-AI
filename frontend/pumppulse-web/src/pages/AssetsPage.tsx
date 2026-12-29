@@ -122,11 +122,8 @@ export const AssetsPage: React.FC<{
 
   return (
     <div>
-      <div className="section-head">
-        <div>
-          <h2>Asset register</h2>
-          <p>Equipment hierarchy, specifications and attached sensors</p>
-        </div>
+      <div className="section-head" style={{ marginTop: 0, marginBottom: 14 }}>
+        <p style={{ margin: 0 }}>Equipment hierarchy, specifications and attached sensors</p>
         {canWrite && (
           <div className="filters">
             <button

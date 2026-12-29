@@ -549,7 +549,7 @@ const AUDIT_LOGS: AuditLog[] = [
     action: "PREVIEW_MODE",
     resource_type: "Workspace",
     resource_id: "1",
-    metadata: { note: "Configure VITE_API_BASE_URL to connect live Django + PostgreSQL + Flask API." },
+    metadata: { note: "Workspace opened in read-only preview mode." },
     ip_address: null,
     created_at: isoAgo(1),
   },
@@ -595,9 +595,9 @@ const SUMMARY: DashboardSummary = {
 
 const HEALTH: HealthStatus = {
   status: "degraded",
-  django: "static_preview",
-  database: { status: "connect_backend", engine: "PostgreSQL (render.yaml ready)", error: null },
-  flask_ai_service: { status: "offline", service: "pumppulse-ai", model_loaded: false, model_version: "cwru-1.0" },
+  django: "Preview mode",
+  database: { status: "Not connected", engine: "PostgreSQL", error: null },
+  flask_ai_service: { status: "Offline", service: "pumppulse-ai", model_loaded: false, model_version: "cwru-1.0" },
 };
 
 function paginate<T>(items: T[]) {

@@ -48,11 +48,8 @@ export const AdminPage: React.FC<{
 
   return (
     <div>
-      <div className="section-head">
-        <div>
-          <h2>Workspace &amp; administration</h2>
-          <p>Organization details, team access, audit trail and live service health</p>
-        </div>
+      <div className="section-head" style={{ marginTop: 0, marginBottom: 14 }}>
+        <p style={{ margin: 0 }}>Organization details, team access, audit trail and live service health</p>
       </div>
 
       <div className="grid two-col" style={{ marginBottom: 14 }}>

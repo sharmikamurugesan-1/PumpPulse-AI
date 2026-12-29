@@ -120,11 +120,8 @@ export const WorkOrdersPage: React.FC<{
 
   return (
     <div>
-      <div className="section-head">
-        <div>
-          <h2>Work orders</h2>
-          <p>Assign, execute, track and verify maintenance activities</p>
-        </div>
+      <div className="section-head" style={{ marginTop: 0, marginBottom: 14 }}>
+        <p style={{ margin: 0 }}>Assign, execute, track and verify maintenance activities</p>
         {canWrite && (
           <button
             className="btn primary"
